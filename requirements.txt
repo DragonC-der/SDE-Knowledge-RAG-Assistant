@@ -1,0 +1,30 @@
+# ── Web Framework ────────────────────────────────────────────────────────
+fastapi==0.141.1
+uvicorn[standard]==0.52.4
+python-multipart==0.0.32
+
+# ── Configuration ────────────────────────────────────────────────────────
+pydantic-settings==2.15.0
+python-dotenv==1.2.2
+
+# ── PDF Parsing ──────────────────────────────────────────────────────────
+pymupdf==1.28.2
+
+# ── Chunking ─────────────────────────────────────────────────────────────
+langchain-text-splitters==1.1.2
+
+# ── Embeddings + LLM — OpenAI ────────────────────────────────────────────
+openai==1.109.1
+
+# ── Embeddings + LLM — Google Gemini (free tier) ─────────────────────────
+# New official SDK — google-generativeai is deprecated
+google-genai>=1.0.0
+
+# ── Vector Database ──────────────────────────────────────────────────────
+faiss-cpu==1.15.0
+numpy==2.4.4
+
+# ── Testing ──────────────────────────────────────────────────────────────
+pytest==9.1.1
+pytest-asyncio==1.4.0
+httpx==0.28.1

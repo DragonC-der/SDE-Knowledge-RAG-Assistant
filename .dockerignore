@@ -1,0 +1,31 @@
+# Secrets — NEVER bake into the image
+.env
+
+# Local runtime data — not part of the image
+data/
+uploads/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Tests — not needed in the production image
+tests/
+
+# Git
+.git/
+.gitignore
+
+# IDE
+.vscode/
+.idea/
+
+# Docs (optional — remove if you want them in the image)
+README.md
+
+# OS
+.DS_Store
+Thumbs.db
