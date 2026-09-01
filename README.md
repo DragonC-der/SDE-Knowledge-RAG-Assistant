@@ -493,11 +493,3 @@ After uploading your notes:
 - **No auth** — no API keys or login. Add FastAPI middleware for production use.
 
 ---
-
-## Resume Bullets
-
-> **Built a RAG-based document Q&A system** (Python, FastAPI, FAISS) — full pipeline from PDF ingestion to semantic retrieval and grounded LLM generation; answers cite source documents and page numbers.
-
-> **Implemented a two-pipeline RAG assistant** — ingestion (PDF → chunks → embeddings → FAISS) and query (embedding → cosine similarity search → prompt construction → GPT-4o-mini); 131 tests with mocked external dependencies.
-
-> **Designed and shipped a RAG Knowledge Assistant** with a clean service-layer architecture, single-file frontend, CORS-enabled FastAPI backend, multi-stage Dockerfile, and full deployment guides for Render, Railway, GitHub Pages, and Docker.
