@@ -5,7 +5,7 @@ Supports OpenAI (gpt-4o-mini) and Google Gemini (gemini-2.0-flash).
 Uses google-genai SDK with default api_version (v1beta).
 """
 
-import logging
+import logging,time
 from app.config import settings
 from app.rag.vector_store import RetrievedChunk
 
@@ -123,23 +123,67 @@ class AnswerGenerator:
             answer = "The model returned an empty response. Please try again."
         return answer
 
+    
     def _generate_gemini(self, user_message: str) -> str:
-        try:
-            response = self._client.models.generate_content(
-                model=self._model,
-                contents=user_message,
-                config=self._types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT,
-                    temperature=0,
-                    max_output_tokens=1024,
-                ),
-            )
-            answer = response.text or ""
-            if not answer.strip():
-                answer = "The model returned an empty response. Please try again."
-            return answer
-        except Exception as e:
-            raise RuntimeError(f"Gemini generation error: {e}") from e
+        max_retries = 3
+        retryable_status_codes = {429, 500, 502, 503, 504}
+    
+        for attempt in range(max_retries + 1):
+            try:
+                response = self._client.models.generate_content(
+                    model=self._model,
+                    contents=user_message,
+                    config=self._types.GenerateContentConfig(
+                        system_instruction=SYSTEM_PROMPT,
+                        temperature=0,
+                        max_output_tokens=1024,
+                    ),
+                )
+    
+                answer = response.text or ""
+    
+                if not answer.strip():
+                    answer = (
+                        "The model returned an empty response. Please try again."
+                    )
+    
+                return answer
+    
+            except Exception as e:
+                status_code = (
+                    getattr(e, "code", None)
+                    or getattr(e, "status_code", None)
+                )
+    
+                # Do not retry permanent errors such as invalid API keys.
+                if status_code not in retryable_status_codes:
+                    raise RuntimeError(
+                        f"Gemini generation error: {e}"
+                    ) from e
+    
+                if attempt == max_retries:
+                    logger.error(
+                        "Gemini API failed after %d attempts: %s",
+                        max_retries + 1,
+                        e,
+                    )
+                    raise RuntimeError(
+                        f"Gemini temporarily unavailable after "
+                        f"{max_retries + 1} attempts. Please try again later."
+                    ) from e
+    
+                delay = 2 ** attempt
+    
+                logger.warning(
+                    "Gemini returned status %s. Retry %d/%d in %d seconds.",
+                    status_code,
+                    attempt + 1,
+                    max_retries,
+                    delay,
+                )
+    
+                time.sleep(delay)
+
 
     @property
     def model_name(self) -> str:
