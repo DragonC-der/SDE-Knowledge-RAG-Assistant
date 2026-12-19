@@ -81,9 +81,9 @@ app.include_router(documents_router, prefix="/documents", tags=["Documents"])
 app.include_router(ask_router,       tags=["Query"])
 
 
-@app.get("/", include_in_schema=False)
-async def root():
-    return {"app": settings.app_name, "docs": "/docs", "health": "/health"}
+# @app.get("/", include_in_schema=False)
+# async def root():
+#     return {"app": settings.app_name, "docs": "/docs", "health": "/health"}
 
 
 # ── Serve the frontend from the same origin ───────────────────────────────
