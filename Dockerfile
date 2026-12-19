@@ -86,11 +86,11 @@ EXPOSE 8000
 
 # Health check: Docker will call this every 30s.
 # If it fails 3 times, the container is marked unhealthy.
-# --interval=30s: check every 30 seconds
+# --interval=60s: check every 60 seconds
 # --timeout=5s:   fail if no response in 5 seconds
 # --start-period=10s: give the app 10s to start before checks begin
 # --retries=3:    mark unhealthy after 3 consecutive failures
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+HEALTHCHECK --interval=60s --timeout=5s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:' + __import__('os').environ.get('PORT','8000') + '/health')" \
     || exit 1
 
