@@ -91,12 +91,16 @@ class EmbeddingModel:
         Passes list directly — SDK handles batching internally.
         text-embedding-004 produces 768-dimensional vectors.
         """
+        BATCH_SIZE = 100  # Gemini rejects more than 100 texts per request
         try:
-            result = self._client.models.embed_content(
-                model=self._model,
-                contents=texts,
-            )
-            return [e.values for e in result.embeddings]
+            vectors: list[list[float]] = []
+            for i in range(0, len(texts), BATCH_SIZE):
+                result = self._client.models.embed_content(
+                    model=self._model,
+                    contents=texts[i:i + BATCH_SIZE],
+                )
+                vectors.extend(e.values for e in result.embeddings)
+            return vectors
         except Exception as e:
             raise RuntimeError(f"Gemini embedding error: {e}") from e
 

@@ -505,7 +505,7 @@ textarea#q::placeholder { color: var(--text-muted); }
       </div>
     </div>
 
-    <div class="sidebar-footer" id="sidebarFt">0 chunks indexed</div>
+    <div class="sidebar-footer"><span id="sidebarFt">0 chunks indexed</span> · <a href="#" id="resetBtn" style="color:var(--text-muted)">reset db</a></div>
   </aside>
 
   <!-- ── Main ── -->
@@ -543,7 +543,12 @@ textarea#q::placeholder { color: var(--text-muted); }
 
 <script>
 /* ── Config ──────────────────────────────────────────────────────────── */
-const API = 'http://localhost:8000';
+// Same origin when served by the backend (Render/Docker/localhost:8000).
+// Falls back to localhost:8000 when opened as a file or via a separate static server.
+const API = (location.protocol === 'http:' || location.protocol === 'https:') &&
+            location.port !== '5500' && location.port !== '5173'
+  ? location.origin
+  : 'http://localhost:8000';
 
 /* ── State ───────────────────────────────────────────────────────────── */
 let docs = [];
@@ -575,13 +580,26 @@ async function pollHealth() {
     dot.className = 'status-dot ok';
     statusLbl.textContent = d.index_loaded ? `${d.total_chunks} chunks` : 'ready';
     sidebarFt.textContent = d.index_loaded ? `${d.total_chunks} chunks indexed` : '0 chunks indexed';
+    const lr = await fetch(`${API}/documents`);
+    if (lr.ok) { docs = await lr.json(); renderDocs(); }
   } catch {
     dot.className = 'status-dot err';
-    statusLbl.textContent = 'offline';
+    statusLbl.textContent = 'waking server…';
   }
 }
 pollHealth();
 setInterval(pollHealth, 8000);
+
+$('resetBtn').addEventListener('click', async e => {
+  e.preventDefault();
+  if (!confirm('Delete all indexed documents?')) return;
+  try {
+    const r = await fetch(`${API}/documents/reset`, { method: 'DELETE' });
+    if (!r.ok) throw new Error();
+    docs = []; renderDocs(); pollHealth();
+    toast('Database reset', 'ok');
+  } catch { toast('Reset failed', 'err'); }
+});
 
 /* ── Upload ──────────────────────────────────────────────────────────── */
 uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });

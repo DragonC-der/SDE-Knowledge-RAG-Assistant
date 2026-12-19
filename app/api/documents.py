@@ -94,6 +94,7 @@ async def upload_document(
     temp_path = Path(settings.upload_dir) / safe_filename
 
     try:
+        Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
         with open(temp_path, "wb") as f:
             f.write(file_bytes)
         logger.info(f"Saved upload: {temp_path} ({len(file_bytes)} bytes)")

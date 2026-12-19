@@ -173,6 +173,25 @@ class VectorStore:
     def total_chunks(self) -> int:
         return 0 if self._index is None else self._index.ntotal
 
+    def list_documents(self) -> list[dict]:
+        """Per-document summary: name, distinct pages, chunk count."""
+        docs: dict[str, dict] = {}
+        for m in self._metadata:
+            d = docs.setdefault(m["document_name"], {"name": m["document_name"], "pages": set(), "chunks": 0})
+            d["pages"].add(m["page_number"])
+            d["chunks"] += 1
+        return [{"name": d["name"], "pages": len(d["pages"]), "chunks": d["chunks"]} for d in docs.values()]
+
+    def reset(self) -> None:
+        """Delete every vector and the persisted index files."""
+        self._index = None
+        self._metadata = []
+        for name in (FAISS_INDEX_FILE, METADATA_FILE):
+            f = self._index_dir / name
+            if f.exists():
+                f.unlink()
+        logger.info("Vector store reset.")
+
     @property
     def is_ready(self) -> bool:
         return self._index is not None and self._index.ntotal > 0
@@ -230,6 +249,147 @@ class VectorStore:
             self._dimension = None
 
 
+class QdrantVectorStore:
+    """
+    Qdrant-backed store with the same interface as the FAISS `VectorStore`:
+    add_chunks, search, total_chunks, is_ready, list_documents, reset.
+
+    Vectors live in Qdrant Cloud, so the index survives app restarts.
+    Cosine distance is used, so scores match the FAISS inner-product-on-
+    normalised-vectors scores (higher = more similar).
+    The collection is created lazily on the first upload, once the embedding
+    dimension is known.
+    """
+
+    UPSERT_BATCH = 100
+
+    def __init__(self, client=None, collection: str | None = None):
+        if client is None:
+            from qdrant_client import QdrantClient
+            if not settings.qdrant_url:
+                raise RuntimeError(
+                    "VECTOR_STORE_PROVIDER=qdrant requires QDRANT_URL (and QDRANT_API_KEY)."
+                )
+            if settings.qdrant_url == ":memory:":
+                client = QdrantClient(":memory:")
+            else:
+                client = QdrantClient(
+                    url=settings.qdrant_url,
+                    api_key=settings.qdrant_api_key or None,
+                    timeout=30,
+                )
+        self._client = client
+        self._collection = collection or settings.qdrant_collection
+
+    # -- helpers -----------------------------------------------------------
+    def _exists(self) -> bool:
+        return self._client.collection_exists(self._collection)
+
+    def add_chunks(self, chunks: list[DocumentChunk], vectors: list[list[float]]) -> None:
+        if len(chunks) != len(vectors):
+            raise ValueError(
+                f"chunks and vectors length mismatch: {len(chunks)} vs {len(vectors)}"
+            )
+        if not chunks:
+            return
+
+        import uuid
+        from qdrant_client import models
+
+        dimension = len(vectors[0])
+        if not self._exists():
+            self._client.create_collection(
+                collection_name=self._collection,
+                vectors_config=models.VectorParams(size=dimension, distance=models.Distance.COSINE),
+            )
+        else:
+            existing = self._client.get_collection(self._collection).config.params.vectors.size
+            if existing != dimension:
+                raise ValueError(
+                    f"Vector dimension mismatch. Collection has dimension {existing}, "
+                    f"but new vectors have dimension {dimension}."
+                )
+
+        points = [
+            models.PointStruct(id=str(uuid.uuid4()), vector=list(map(float, v)),
+                               payload=c.to_metadata_dict())
+            for c, v in zip(chunks, vectors)
+        ]
+        for i in range(0, len(points), self.UPSERT_BATCH):
+            self._client.upsert(self._collection, points=points[i:i + self.UPSERT_BATCH], wait=True)
+        logger.info(f"Added {len(points)} chunks to Qdrant collection '{self._collection}'")
+
+    def search(self, query_vector: list[float], top_k: int | None = None) -> list[RetrievedChunk]:
+        top_k = top_k or settings.top_k
+        if not self.is_ready:
+            raise RuntimeError(
+                "Vector store is empty. Upload at least one document before querying."
+            )
+        res = self._client.query_points(
+            collection_name=self._collection,
+            query=list(map(float, query_vector)),
+            limit=top_k,
+            with_payload=True,
+        )
+        return [
+            RetrievedChunk(
+                text=p.payload["text"],
+                document_name=p.payload["document_name"],
+                page_number=p.payload["page_number"],
+                chunk_index=p.payload["chunk_index"],
+                similarity_score=float(p.score),
+            )
+            for p in res.points
+        ]
+
+    @property
+    def total_chunks(self) -> int:
+        try:
+            if not self._exists():
+                return 0
+            return self._client.count(self._collection, exact=True).count
+        except Exception as e:  # health checks must not crash if Qdrant is unreachable
+            logger.error(f"Qdrant count failed: {e}")
+            return 0
+
+    @property
+    def is_ready(self) -> bool:
+        return self.total_chunks > 0
+
+    def list_documents(self) -> list[dict]:
+        if not self._exists():
+            return []
+        docs: dict[str, dict] = {}
+        offset = None
+        while True:
+            points, offset = self._client.scroll(
+                self._collection, limit=500, offset=offset, with_payload=["document_name", "page_number"],
+                with_vectors=False,
+            )
+            for p in points:
+                d = docs.setdefault(p.payload["document_name"],
+                                    {"name": p.payload["document_name"], "pages": set(), "chunks": 0})
+                d["pages"].add(p.payload["page_number"])
+                d["chunks"] += 1
+            if offset is None:
+                break
+        return [{"name": d["name"], "pages": len(d["pages"]), "chunks": d["chunks"]} for d in docs.values()]
+
+    def reset(self) -> None:
+        if self._exists():
+            self._client.delete_collection(self._collection)
+        logger.info(f"Qdrant collection '{self._collection}' deleted.")
+
+
+def create_vector_store():
+    """Pick the backend from VECTOR_STORE_PROVIDER ('faiss' default, or 'qdrant')."""
+    provider = settings.vector_store_provider.lower()
+    if provider == "qdrant":
+        return QdrantVectorStore()
+    if provider == "faiss":
+        return VectorStore()
+    raise ValueError(f"Unknown VECTOR_STORE_PROVIDER '{settings.vector_store_provider}'. Use 'faiss' or 'qdrant'.")
+
+
 # Module-level singleton — one instance shared across all requests.
-# FAISS indexes are large in-memory structures; creating per-request is wasteful.
-vector_store = VectorStore()
+vector_store = create_vector_store()

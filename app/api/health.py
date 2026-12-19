@@ -40,3 +40,16 @@ async def health_check() -> HealthResponse:
         index_loaded=vector_store.is_ready,
         total_chunks=vector_store.total_chunks,
     )
+
+
+@router.get("/documents", summary="List indexed documents")
+async def list_documents() -> list[dict]:
+    """Documents currently in the index (used by the UI to sync its sidebar)."""
+    return vector_store.list_documents()
+
+
+@router.delete("/documents/reset", summary="Delete all indexed data")
+async def reset_documents() -> dict:
+    """Wipe the vector index. Handy for demos; irreversible."""
+    vector_store.reset()
+    return {"message": "Index reset.", "total_chunks": 0}

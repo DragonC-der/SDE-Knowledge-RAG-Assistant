@@ -63,6 +63,14 @@ class Settings(BaseSettings):
 
     # ── Storage ───────────────────────────────────────────────────────────
     vector_store_path: str = Field(default="data/vector_store")
+
+    # ── Vector store backend ──────────────────────────────────────────────
+    # "faiss"  → local files (default; lost on Render free-tier restarts)
+    # "qdrant" → Qdrant Cloud (free tier; persists across restarts)
+    vector_store_provider: str = Field(default="faiss", description="'faiss' or 'qdrant'")
+    qdrant_url: str = Field(default="", description="Qdrant Cloud URL, or ':memory:' for tests")
+    qdrant_api_key: str = Field(default="")
+    qdrant_collection: str = Field(default="rag_chunks")
     upload_dir: str = Field(default="data/uploads")
 
     # ── API ───────────────────────────────────────────────────────────────

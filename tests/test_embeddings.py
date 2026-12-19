@@ -47,7 +47,10 @@ def make_model_with_mock_client() -> tuple[EmbeddingModel, MagicMock]:
     Create an EmbeddingModel with a mocked OpenAI client.
     Returns (model, mock_create_fn) so tests can configure return values.
     """
-    with patch("app.rag.embeddings.OpenAI") as MockOpenAI:
+    with patch("app.rag.embeddings.settings") as ms, patch("openai.OpenAI") as MockOpenAI:
+        ms.llm_provider = "openai"
+        ms.openai_api_key = "fake"
+        ms.embedding_model = "text-embedding-3-small"
         mock_client = MagicMock()
         MockOpenAI.return_value = mock_client
         model = EmbeddingModel()

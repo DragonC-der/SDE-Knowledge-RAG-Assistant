@@ -72,6 +72,7 @@ WORKDIR /home/appuser/app
 
 # Copy application source
 COPY app/ ./app/
+COPY frontend/ ./frontend/
 
 # Create data and upload directories with correct ownership.
 # The appuser needs write access to persist the FAISS index.
@@ -90,7 +91,7 @@ EXPOSE 8000
 # --start-period=10s: give the app 10s to start before checks begin
 # --retries=3:    mark unhealthy after 3 consecutive failures
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:' + __import__('os').environ.get('PORT','8000') + '/health')" \
     || exit 1
 
 # Start the server.
@@ -99,4 +100,5 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 # --workers 1:    single worker; FAISS index is in-memory and not shared across processes
 #                 (multiple workers = each has its own separate index = chaos)
 # --no-access-log: reduces log noise; remove this line if you want request logs
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+# Shell form so ${PORT} expands: Render/Heroku inject PORT; locally it defaults to 8000.
+CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1

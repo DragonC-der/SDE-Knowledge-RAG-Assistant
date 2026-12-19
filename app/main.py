@@ -67,7 +67,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["Content-Type"],
 )
 
@@ -84,3 +84,14 @@ app.include_router(ask_router,       tags=["Query"])
 @app.get("/", include_in_schema=False)
 async def root():
     return {"app": settings.app_name, "docs": "/docs", "health": "/health"}
+
+
+# ── Serve the frontend from the same origin ───────────────────────────────
+# One URL for UI + API: works from any device, no CORS or API-URL setup.
+# Mounted last so it never shadows /health, /ask, /documents or /docs.
+from pathlib import Path as _Path                          # noqa: E402
+from fastapi.staticfiles import StaticFiles                # noqa: E402
+
+_FRONTEND = _Path(__file__).resolve().parent.parent / "frontend"
+if _FRONTEND.is_dir():
+    app.mount("/", StaticFiles(directory=_FRONTEND, html=True), name="frontend")

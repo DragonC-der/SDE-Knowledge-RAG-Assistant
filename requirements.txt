@@ -23,6 +23,7 @@ google-genai>=1.0.0
 # ── Vector Database ──────────────────────────────────────────────────────
 faiss-cpu==1.15.0
 numpy==2.4.4
+qdrant-client==1.19.0   # optional backend: VECTOR_STORE_PROVIDER=qdrant
 
 # ── Testing ──────────────────────────────────────────────────────────────
 pytest==9.1.1

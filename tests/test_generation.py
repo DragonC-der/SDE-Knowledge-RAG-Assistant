@@ -21,7 +21,7 @@ from app.rag.generation import (
     AnswerGenerator,
     SYSTEM_PROMPT,
 )
-from app.rag.retrieval import RetrievedChunk
+from app.rag.vector_store import RetrievedChunk
 
 
 # ---------------------------------------------------------------------------
@@ -281,7 +281,10 @@ class TestAnswerGenerator:
 
     def _make_generator_and_mock(self):
         """Create AnswerGenerator with mocked OpenAI client."""
-        with patch("app.rag.generation.OpenAI") as MockOpenAI:
+        with patch("app.rag.generation.settings") as ms, patch("openai.OpenAI") as MockOpenAI:
+            ms.llm_provider = "openai"
+            ms.openai_api_key = "fake"
+            ms.llm_model = "gpt-4o-mini"
             mock_client = MagicMock()
             MockOpenAI.return_value = mock_client
             generator = AnswerGenerator()

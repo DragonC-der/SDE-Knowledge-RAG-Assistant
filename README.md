@@ -493,3 +493,6 @@ After uploading your notes:
 - **No auth** — no API keys or login. Add FastAPI middleware for production use.
 
 ---
+
+## Deployment
+See [DEPLOYMENT.md](DEPLOYMENT.md) — Render free tier via `render.yaml`; the backend serves the UI, so one URL works on any device.
