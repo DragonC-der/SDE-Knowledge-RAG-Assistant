@@ -14,6 +14,7 @@ All pipeline logic lives in app/services/rag_service.py.
 import logging
 
 from fastapi import APIRouter, HTTPException, status
+from fastapi.concurrency import run_in_threadpool
 
 from app.config import settings
 from app.models.schemas import AskRequest, AskResponse, SourceDocument
@@ -66,7 +67,8 @@ async def ask_question(body: AskRequest) -> AskResponse:
     top_k = body.top_k or settings.top_k
 
     try:
-        result = _rag_service.answer_question(
+        result = await run_in_threadpool(
+            _rag_service.answer_question,
             question=body.question,
             top_k=top_k,
         )

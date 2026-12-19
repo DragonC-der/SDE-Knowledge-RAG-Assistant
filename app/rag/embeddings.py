@@ -40,9 +40,13 @@ class EmbeddingModel:
 
     def _setup_gemini(self):
         from google import genai
+        from google.genai import types as _types
         # Use default api_version (v1beta) — text-embedding-004 is only
         # available on v1beta, not v1.
-        self._client = genai.Client(api_key=settings.gemini_api_key)
+        self._client = genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options=_types.HttpOptions(timeout=60_000),  # ms; never hang forever
+        )
         self._model = settings.gemini_embedding_model
 
     def embed_text(self, text: str) -> list[float]:

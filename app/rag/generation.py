@@ -82,7 +82,10 @@ class AnswerGenerator:
         from google import genai
         from google.genai import types
         # Use default api_version (v1beta)
-        self._client = genai.Client(api_key=settings.gemini_api_key)
+        self._client = genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options=types.HttpOptions(timeout=60_000),  # ms; never hang forever
+        )
         self._types = types
         self._model = settings.gemini_llm_model
 
@@ -123,7 +126,6 @@ class AnswerGenerator:
             answer = "The model returned an empty response. Please try again."
         return answer
 
-    
     def _generate_gemini(self, user_message: str) -> str:
         try:
             response = self._client.models.generate_content(
@@ -141,7 +143,6 @@ class AnswerGenerator:
             return answer
         except Exception as e:
             raise RuntimeError(f"Gemini generation error: {e}") from e
-
 
     @property
     def model_name(self) -> str:

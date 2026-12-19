@@ -638,7 +638,7 @@ async function handleUpload(file) {
     clearInterval(iv);
 
     if (!res.ok) {
-      const err = await res.json();
+      const err = await res.json().catch(() => ({ detail: `Server error ${res.status}` }));
       progFill.style.width = '0%';
       uploadProg.classList.remove('visible');
       toast(`Upload failed: ${err.detail}`, 'err');
@@ -722,7 +722,7 @@ async function ask() {
     thinkEl.remove();
 
     if (!res.ok) {
-      const err = await res.json();
+      const err = await res.json().catch(() => ({ detail: `Server error ${res.status} (server may be restarting - retry in a minute)` }));
       if (res.status === 503)
         addMsg('assistant', '⚠️  No documents uploaded yet. Add a PDF using the sidebar first.');
       else
@@ -735,7 +735,7 @@ async function ask() {
 
   } catch {
     thinkEl.remove();
-    addMsg('assistant', '⚠️  Could not reach the server.');
+    addMsg('assistant', '⚠️  Could not reach the server. If this is the hosted demo it may be waking up - wait a minute and retry.');
   } finally {
     busy = false;
     sendBtn.disabled = qta.value.trim().length < 3;

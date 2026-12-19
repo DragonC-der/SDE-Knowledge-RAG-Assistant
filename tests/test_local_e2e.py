@@ -131,7 +131,7 @@ def test_documents_list_and_reset(client, monkeypatch):
 def test_frontend_served_and_does_not_shadow_api(client):
     c, _, _ = client
     r = c.get("/")
-    assert r.status_code == 200 and "SDE" in r.text
+    assert r.status_code == 200 and "<html" in r.text.lower() and "const API" in r.text
     assert c.get("/health").json()["status"] == "ok"
     assert c.get("/docs").status_code == 200
 

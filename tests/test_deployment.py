@@ -84,3 +84,60 @@ def test_cors_allows_delete_for_reset():
 def test_frontend_api_base_is_same_origin_when_hosted():
     html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
     assert "location.origin" in html and "/documents/reset" in html
+
+
+def test_frontend_const_api_is_live_code_not_commented_out():
+    """A `const API` swallowed by a /* */ comment makes every fetch throw ReferenceError."""
+    html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
+    script = html[html.index("<script>"):]
+    no_comments = re.sub(r"/\*.*?\*/", "", script, flags=re.S)
+    no_comments = re.sub(r"(?m)^\s*//.*$", "", no_comments)
+    assert re.search(r"\bconst API\s*=", no_comments)
+
+
+def test_health_stays_responsive_while_ask_is_slow(tmp_path, monkeypatch):
+    """
+    Regression: a blocking LLM call on the event loop froze /health, so Render
+    restarted the instance mid-answer. /health must answer while /ask is busy.
+    """
+    import asyncio
+    import time
+    import httpx
+    from app.config import settings
+    from app.rag.vector_store import VectorStore
+    from app.services.rag_service import RAGService
+    import app.api.ask as ask_api
+    import app.api.documents as docs_api
+    from app.main import app
+
+    class SlowGen:
+        def generate(self, question, chunks):
+            time.sleep(1.5)  # blocking, like the real Gemini SDK call
+            return "slow answer"
+
+    class Emb:
+        def embed_text(self, t): return [1.0, 0.0, 0.0, 0.0]
+        def embed_texts(self, ts): return [[1.0, 0.0, 0.0, 0.0] for _ in ts]
+
+    from app.rag.ingestion import DocumentChunk
+    store = VectorStore(index_dir=str(tmp_path))
+    store.add_chunks([DocumentChunk(text="t", document_name="d.pdf", page_number=1, chunk_index=0)], [[1.0, 0.0, 0.0, 0.0]])
+    svc = RAGService(embedding_model=Emb(), store=store, generator=SlowGen())
+    monkeypatch.setattr(ask_api, "_rag_service", svc)
+    monkeypatch.setattr(ask_api, "vector_store", store)
+    import app.api.health as health_api
+    monkeypatch.setattr(health_api, "vector_store", store)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            t0 = time.perf_counter()  # measured from BEFORE ask starts: a frozen loop can't hide
+            ask = asyncio.create_task(c.post("/ask", json={"question": "what is t?"}))
+            await asyncio.sleep(0.3)
+            h = await c.get("/health")
+            latency = time.perf_counter() - t0
+            a = await ask
+            return h.status_code, latency, a.status_code
+
+    h_status, latency, a_status = asyncio.run(run())
+    assert a_status == 200
+    assert h_status == 200 and latency < 1.0, f"/health only answered after {latency:.2f}s: event loop was blocked by /ask"

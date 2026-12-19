@@ -59,7 +59,7 @@ class TestHealthEndpoint:
         response = client.get("/")
         assert response.status_code == 200
 
-    def test_root_contains_docs_and_health_links(self):
-        body = client.get("/").json()
+    def test_api_info_contains_docs_and_health_links(self):
+        body = client.get("/api").json()
         assert "docs" in body
         assert "health" in body

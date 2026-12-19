@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, UploadFile, File, status
+from fastapi.concurrency import run_in_threadpool
 
 from app.config import settings
 from app.models.schemas import UploadResponse
@@ -106,7 +107,9 @@ async def upload_document(
 
     # --- Delegate to service layer ---
     try:
-        result = _rag_service.ingest_document(temp_path)
+        # Blocking work (PDF parse + embedding API calls) must not run on the event loop,
+        # or /health stops answering and Render restarts the instance.
+        result = await run_in_threadpool(_rag_service.ingest_document, temp_path)
 
         return UploadResponse(
             message="Document ingested successfully.",
