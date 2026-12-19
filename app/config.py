@@ -50,7 +50,7 @@ class Settings(BaseSettings):
         description="Gemini embedding model."
     )
     gemini_llm_model: str = Field(
-        default="gemini-3.6-flash",
+        default="gemini-3.8-flash",
         description="Gemini chat model."
     )
 
