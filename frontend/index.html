@@ -735,7 +735,7 @@ async function ask() {
 
   } catch {
     thinkEl.remove();
-    addMsg('assistant', '⚠️  Could not reach the server. Make sure the backend is running on port 8000.');
+    addMsg('assistant', '⚠️  Could not reach the server.');
   } finally {
     busy = false;
     sendBtn.disabled = qta.value.trim().length < 3;
