@@ -89,7 +89,7 @@ def extract_sources(chunks: list[RetrievedChunk]) -> list[SourceDocument]:
 
 def filter_by_score(
     chunks: list[RetrievedChunk],
-    min_score: float = 0.0,
+    min_score: float = 0.60,
 ) -> list[RetrievedChunk]:
     """
     Filter retrieved chunks below a minimum similarity threshold.
