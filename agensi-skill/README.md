@@ -1,4 +1,3 @@
-
 # SDE Interview Preparation Assistant
 
 A standalone agent skill that turns your technical PDFs and engineering notes into a searchable knowledge base for structured Software Development Engineer (SDE) interview preparation.
@@ -94,8 +93,8 @@ results = skill.search_documents(
 
 for item in results:
     print(item["text"])
-    print(item["document_name"])
-    print(item["page_number"])
+    print(item["source"])
+    print(item["page"])
 ```
 
 List indexed documents:
