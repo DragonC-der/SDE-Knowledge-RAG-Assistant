@@ -91,17 +91,39 @@ Adapt the format when a shorter answer is more appropriate.
 
 ## Tool and Script Usage
 
-Use the scripts packaged with this skill for document processing and retrieval.
+This skill runs locally on the buyer's machine through their AI agent. It does not require a hosted backend or an external LLM API key for document ingestion and retrieval.
 
-Follow their usage instructions and pass source metadata through every processing stage.
+The agent must have access to:
+- A compatible Python environment.
+- Python script execution.
+- The skill's packaged files.
+- Read and write access to a persistent user workspace.
 
-The agent is responsible for reasoning, answer composition, and study-plan generation.
+Before using the skill:
+
+1. Check that the required Python dependencies are installed.
+2. If dependencies are missing, use the packaged `requirements.txt` to install them when installation is permitted. Otherwise, ask the user to install them.
+3. Ensure the `scripts/` directory is available on Python's import path.
+4. Create or select a persistent workspace for the user's documents and index.
+5. Initialize the skill using the public Python interface.
+
+Do not assume that the agent platform automatically installs dependencies or provides persistent storage.
+
+The scripts are organized as separate Python modules. Add the packaged `scripts/` directory to `PYTHONPATH` or the equivalent Python import path so that the modules can import one another.
+
+The agent is responsible for reasoning, answer composition, study-plan generation, and presenting source citations.
 
 ## Python Interface
 
-The packaged skill exposes a public Python interface:
+The packaged skill exposes the following public Python interface:
 
 `SDEInterviewSkill(workspace_dir)`
+
+Import it using:
+
+`from skill_interface import SDEInterviewSkill`
+
+Ensure the packaged `scripts/` directory is on Python's import path before importing.
 
 Create one skill instance per user's workspace.
 
@@ -135,6 +157,53 @@ Available methods:
 Do not access another user's workspace or reuse another user's index.
 
 The agent is responsible for reasoning, generating explanations, creating study plans, and presenting source citations.
+
+## Runtime Requirements and Setup
+
+### Python
+
+- Python 3.14.2 was used successfully during development and local testing.
+- Use a Python version compatible with all pinned dependencies.
+- The agent must be able to execute Python scripts and access the local filesystem.
+
+### Dependencies
+
+Install the dependencies listed in the packaged `requirements.txt`:
+
+- `pymupdf==1.28.2` — PDF text extraction.
+- `langchain-text-splitters==1.1.2` — Text chunking.
+- `sentence-transformers==6.3.0` — Local text embeddings.
+- `faiss-cpu==1.15.0` — Vector similarity search.
+- `numpy==2.4.4` — Numerical operations.
+
+Installation command:
+
+`python -m pip install -r requirements.txt`
+
+Run this command from the skill directory, or provide the correct path to `requirements.txt`.
+
+### Embedding Model
+
+The skill uses:
+
+`sentence-transformers/all-MiniLM-L6-v2`
+
+- Embeddings are generated locally.
+- The model may need to be downloaded from Hugging Face on first use.
+- Internet access is required for the initial download unless the model is already cached.
+- Subsequent executions can reuse the cached model.
+
+No Hugging Face API token is required for this public model.
+
+### Workspace and Persistence
+
+- Use a dedicated, persistent local workspace for each user.
+- The workspace stores the user's PDFs, FAISS index, and associated metadata.
+- The agent must have permission to read and write to this directory.
+- If the agent's execution environment is temporary or ephemeral, use a persistent directory provided by the user or platform.
+- Do not assume that files will survive a reset of an ephemeral execution environment.
+
+The skill does not send documents to an external hosted RAG service.
 
 ## Document Limitations and Error Handling
 
