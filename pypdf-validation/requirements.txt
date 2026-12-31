@@ -1,0 +1,14 @@
+# PDF extraction
+pypdf==5.9.0
+
+# Text chunking
+langchain-text-splitters==1.1.2
+
+# Local embeddings
+sentence-transformers==6.3.0
+
+# Vector search
+faiss-cpu==1.15.0
+
+# Numerical operations
+numpy==2.4.4
